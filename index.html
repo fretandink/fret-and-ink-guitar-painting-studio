@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Guitar Painting Studio — Fret and Ink</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; color: #F7F0E4; font-family: 'Inter', system-ui, sans-serif; }
+  body { max-width: 560px; margin: 0 auto; padding: 14px 12px 40px; overflow-x: hidden; }
+  h1 { font-family: 'Anton', sans-serif; color: #FF0175; font-size: 32px; letter-spacing: 1px; text-align: center; line-height: 1.05; }
+  .sub { text-align: center; color: #b9b2a8; font-size: 13px; margin: 4px 0 14px; }
+  .sub b { color: #FF0175; }
+  .picker { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .pick-btn { background: #141414; border: 2px solid #333; color: #F7F0E4; border-radius: 10px; padding: 9px 6px; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .pick-btn .nm { font-weight: 800; font-size: 12px; display: block; }
+  .pick-btn .ds { font-size: 11px; color: #a89f94; display: block; margin-top: 2px; }
+  .pick-btn.active { border-color: #FF0175; background: #2a0a1a; box-shadow: 0 0 12px rgba(255,1,117,.45); }
+  .pick-btn.active .nm { color: #FF0175; }
+  .stage-wrap { position: relative; width: 100%; max-width: 420px; margin: 0 auto; }
+  .stage-wrap canvas { display: block; width: 100%; height: auto; border-radius: 14px; }
+  #photoCanvas { border: 2px solid #FF0175; background: #050505; box-shadow: 0 0 28px rgba(255,1,117,.30); }
+  #paintCanvas { position: absolute; inset: 0; touch-action: none; cursor: crosshair; }
+  .statusbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 2px 0; font-size: 14px; font-weight: 600; }
+  .statusbar .pill { background: #141414; border: 1px solid #FF0175; border-radius: 20px; padding: 5px 12px; color: #fff; white-space: nowrap; }
+  .statusbar .pill b { color: #FF0175; }
+  .ctl { margin-bottom: 14px; margin-top: 12px; }
+  .ctl h3 { font-family: 'Anton', sans-serif; color: #FF0175; font-size: 15px; letter-spacing: 1px; margin-bottom: 7px; }
+  .row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .sw { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #555; cursor: pointer; padding: 0; }
+  .sw.active { border-color: #fff; box-shadow: 0 0 0 2px #FF0175, 0 0 10px rgba(255,1,117,.7); }
+  .brush-btn, .palette-btn { background: #141414; border: 2px solid #333; color: #fff; border-radius: 9px; padding: 9px 11px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .brush-btn.active, .palette-btn.active { border-color: #FF0175; background: #2a0a1a; color: #FF0175; }
+  .palette-btn .dots { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
+  .palette-btn .dots i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .tool-btn { background: #141414; border: 2px solid #333; color: #fff; border-radius: 9px; padding: 9px 13px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; }
+  .tool-btn.active { border-color: #FF0175; background: #2a0a1a; color: #FF0175; }
+  .tool-btn.warn.armed { border-color: #ff2e2e; background: #3a0a0a; color: #ff6b6b; }
+  .tool-btn.primary { border-color: #FF0175; background: #FF0175; color: #000; }
+  .tool-btn.surprise { border-color: #B388FF; background: #2a1a3a; color: #E6CCFF; }
+  input[type="range"] { flex: 1; min-width: 140px; accent-color: #FF0175; }
+  input[type="color"] { width: 40px; height: 34px; border: 2px solid #555; border-radius: 8px; background: #141414; cursor: pointer; padding: 2px; }
+  .sz-label { font-size: 13px; color: #b9b2a8; min-width: 34px; text-align: right; }
+  #sizePreview { border-radius: 50%; border: 2px solid #fff; flex: 0 0 auto; box-shadow: 0 0 10px rgba(255,1,117,.6); }
+  .hint { font-size: 12px; color: #8d857c; text-align: center; margin-top: 14px; line-height: 1.5; }
+  .foot { text-align: center; font-size: 12px; color: #666; margin-top: 18px; }
+  .foot b { color: #FF0175; }
+</style>
+</head>
+<body>
+<h1>GUITAR PAINTING STUDIO</h1>
+<p class="sub">Paint a real guitar, pop-art style. A <b>Fret &amp; Ink</b> studio.</p>
+
+<div class="picker" id="picker"></div>
+
+<div class="stage-wrap">
+  <canvas id="photoCanvas" width="720" height="960"></canvas>
+  <canvas id="paintCanvas" width="720" height="960"></canvas>
+</div>
+<div class="statusbar">
+  <span class="pill">Strokes: <b id="strokeCount">0</b></span>
+  <span class="pill">Brush: <b id="brushName">Spray Paint</b></span>
+</div>
+
+<div class="ctl"><h3>BRUSH</h3><div class="row" id="brushRow"></div></div>
+<div class="ctl"><h3>PALETTE</h3><div class="row" id="paletteRow"></div></div>
+<div class="ctl"><h3>COLOR</h3><div class="row" id="colorRow"></div></div>
+<div class="ctl"><h3>BRUSH SIZE</h3><div class="row"><span id="sizePreview"></span><input type="range" id="sizeSlider" min="6" max="60" value="22"><span class="sz-label" id="sizeLabel">22</span></div></div>
+<div class="ctl"><h3>TOOLS</h3>
+  <div class="row">
+    <button class="tool-btn surprise" id="surpriseBtn">Surprise Me</button>
+    <button class="tool-btn" id="eraserBtn">Eraser</button>
+    <button class="tool-btn" id="undoBtn">Undo</button>
+    <button class="tool-btn warn" id="clearBtn">Clear All</button>
+    <button class="tool-btn primary" id="downloadBtn">Download Poster</button>
+  </div>
+</div>
+
+<p class="hint">Drag on the canvas to paint — on the guitar, around it, anywhere.<br>Tap Surprise Me for a starting point. Switching guitars starts a fresh canvas.</p>
+<p class="foot"><b>FRET &amp; INK</b> · Guitar Painting Studio</p>
+
+<script>
+"use strict";
+/* ---- Guitars: real photos, background removed ---- */
+const GUITARS = {
+  electric: { label: "Electric", sub: "Superstrat · Sunburst", src: "electric.png" },
+  acoustic: { label: "Acoustic", sub: "Martin style · Spruce", src: "acoustic.png" },
+  xiphos:   { label: "Anna Cara's Ibanez Xiphos", sub: "X-style · Metallic purple", src: "xiphos.png" }
+};
+const BRUSHES = [
+  { id: "spray",      label: "Spray Paint" },
+  { id: "watercolor", label: "Watercolor" },
+  { id: "neon",       label: "Neon Glow" },
+  { id: "halftone",   label: "Halftone Dots" },
+  { id: "splatter",   label: "Splatter" }
+];
+const PALETTES = {
+  "Fret & Ink": ["#FF0175","#FFFFFF","#000000","#D21F1F","#E86A1C","#F2B705","#2A9D8F","#4361EE","#7B2CBF","#FF6B9D"],
+  "Neon Nights": ["#FF0175","#00E5FF","#B388FF","#FFD700","#00FFC2"],
+  "Bubblegum": ["#FF0175","#FF8FAB","#FFC2D4","#FFFFFF","#B388FF"],
+  "Goth": ["#000000","#1A1A1A","#7B2CBF","#D21F1F","#FFFFFF"],
+  "Sunset": ["#D21F1F","#E86A1C","#F2B705","#FF0175","#7B2CBF"],
+  "Acid": ["#7CFC00","#00FFC2","#F2B705","#FF0175","#4361EE"]
+};
+
+const state = {
+  guitar: "electric",
+  brush: "spray",
+  color: "#FF0175",
+  size: 22,
+  eraser: false,
+  palette: "Fret & Ink",
+  strokes: []   // {brush, color, size, seed, points:[{x,y}]}
+};
+
+const photoCanvas = document.getElementById("photoCanvas");
+const pctx = photoCanvas.getContext("2d");
+const paintCanvas = document.getElementById("paintCanvas");
+const ctx = paintCanvas.getContext("2d");
+const W = 720, H = 960;
+
+/* ---- Seeded RNG (deterministic redraw for Undo) ---- */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+/* ---- Color helpers ---- */
+function hexRGB(h){ h=h.replace("#",""); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]; }
+function hexA(hex, a){ const [r,g,b]=hexRGB(hex); return "rgba("+r+","+g+","+b+","+a+")"; }
+
+/* ---- Photo ---- */
+const photoImg = new Image();
+function loadGuitar(key){
+  state.guitar = key;
+  state.strokes = [];
+  redrawPaint();
+  document.querySelectorAll(".pick-btn").forEach(b => b.classList.toggle("active", b.dataset.g === key));
+  photoImg.onload = () => {
+    pctx.fillStyle = "#050505"; pctx.fillRect(0, 0, W, H);
+    pctx.drawImage(photoImg, 0, 0, W, H);
+  };
+  photoImg.src = GUITARS[key].src;
+}
+
+/* ---- Brush rendering (one dab at x,y; rng seeded per stroke) ---- */
+function dabSpray(g, x, y, size, color, rng){
+  // soft mist halo, then a scatter of fine dots
+  const halo = g.createRadialGradient(x, y, 0, x, y, size*1.7);
+  halo.addColorStop(0, hexA(color, 0.10));
+  halo.addColorStop(1, hexA(color, 0));
+  g.fillStyle = halo;
+  g.beginPath(); g.arc(x, y, size*1.7, 0, Math.PI*2); g.fill();
+  g.fillStyle = color;
+  const n = 22;
+  for (let i = 0; i < n; i++){
+    const a = rng()*Math.PI*2, d = Math.sqrt(rng())*size;
+    const r = 0.7 + rng()*1.8;
+    g.globalAlpha = 0.35 + rng()*0.5;
+    g.beginPath(); g.arc(x+Math.cos(a)*d, y+Math.sin(a)*d, r, 0, Math.PI*2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function dabWatercolor(g, x, y, size, color, rng){
+  // bleeding wash: three overlapping soft dabs, edges feather out
+  const dabs = [
+    { dx: 0, dy: 0, r: size, a: 0.16 },
+    { dx: (rng()-0.5)*size*0.6, dy: (rng()-0.5)*size*0.6, r: size*0.72, a: 0.18 },
+    { dx: (rng()-0.5)*size*0.9, dy: (rng()-0.5)*size*0.9, r: size*0.45, a: 0.20 }
+  ];
+  for (const d of dabs){
+    const grad = g.createRadialGradient(x+d.dx, y+d.dy, 0, x+d.dx, y+d.dy, d.r);
+    grad.addColorStop(0, hexA(color, d.a));
+    grad.addColorStop(0.65, hexA(color, d.a*0.55));
+    grad.addColorStop(1, hexA(color, 0));
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x+d.dx, y+d.dy, d.r, 0, Math.PI*2); g.fill();
+  }
+}
+function dabHalftone(g, x, y, size, color, rng){
+  // classic halftone disc: dots on a grid, radius shrinking toward the edge
+  const spacing = Math.max(9, size*0.38);
+  g.fillStyle = color;
+  for (let gy = -size; gy <= size; gy += spacing){
+    for (let gx = -size; gx <= size; gx += spacing){
+      const d = Math.sqrt(gx*gx + gy*gy);
+      if (d > size) continue;
+      const r = (1 - d/size) * size * 0.30 * (0.65 + rng()*0.5);
+      if (r < 0.7) continue;
+      g.globalAlpha = 0.92;
+      g.beginPath(); g.arc(x+gx, y+gy, r, 0, Math.PI*2); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
+function dabSplatter(g, x, y, size, color, rng){
+  g.fillStyle = color;
+  // central blob
+  g.globalAlpha = 0.9;
+  g.beginPath(); g.arc(x, y, size*0.24, 0, Math.PI*2); g.fill();
+  // radiating droplets
+  const n = 12 + Math.floor(rng()*8);
+  for (let i = 0; i < n; i++){
+    const a = rng()*Math.PI*2, d = size*(0.3 + rng()*1.3);
+    const r = 0.8 + rng()*3.4;
+    g.globalAlpha = 0.55 + rng()*0.4;
+    g.beginPath(); g.arc(x+Math.cos(a)*d, y+Math.sin(a)*d, r, 0, Math.PI*2); g.fill();
+  }
+  // streaks + a secondary mini-burst
+  for (let i = 0; i < 5; i++){
+    const a = rng()*Math.PI*2, len = size*(0.5 + rng()*1.1);
+    g.globalAlpha = 0.7;
+    g.strokeStyle = color; g.lineWidth = 1.2 + rng()*2.2; g.lineCap = "round";
+    g.beginPath(); g.moveTo(x, y);
+    g.lineTo(x+Math.cos(a)*len, y+Math.sin(a)*len); g.stroke();
+  }
+  const bx = x + (rng()-0.5)*size*1.6, by = y + (rng()-0.5)*size*1.6;
+  for (let i = 0; i < 6; i++){
+    const a = rng()*Math.PI*2, d = rng()*size*0.4;
+    g.globalAlpha = 0.6 + rng()*0.3;
+    g.beginPath(); g.arc(bx+Math.cos(a)*d, by+Math.sin(a)*d, 0.8+rng()*1.8, 0, Math.PI*2); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function renderStroke(g, stroke){
+  const rng = mulberry32(stroke.seed);
+  const pts = stroke.points;
+  if (stroke.brush === "eraser"){
+    g.save(); g.globalCompositeOperation = "destination-out";
+    g.strokeStyle = "rgba(0,0,0,1)"; g.lineWidth = stroke.size; g.lineCap = "round"; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.stroke();
+    g.restore();
+    return;
+  }
+  if (stroke.brush === "neon"){
+    // wide soft halo pass, bright line, white-hot core
+    g.save();
+    g.lineCap = "round"; g.lineJoin = "round";
+    g.shadowColor = stroke.color; g.shadowBlur = stroke.size*2.0;
+    g.globalAlpha = 0.35;
+    g.strokeStyle = stroke.color; g.lineWidth = stroke.size*1.1;
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.stroke();
+    g.globalAlpha = 1;
+    g.shadowBlur = stroke.size*1.1;
+    g.strokeStyle = stroke.color; g.lineWidth = stroke.size*0.55;
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.stroke();
+    g.shadowBlur = 0;
+    g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = Math.max(1.5, stroke.size*0.16);
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.stroke();
+    g.restore();
+    return;
+  }
+  // dab-based brushes: step along the stroke so fast drags don't gap
+  const dab = { spray: dabSpray, watercolor: dabWatercolor, halftone: dabHalftone, splatter: dabSplatter }[stroke.brush];
+  if (!dab) return;
+  const step = Math.max(3, stroke.size/3);
+  const put = (x, y) => dab(g, x, y, stroke.size, stroke.color, rng);
+  put(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++){
+    const dx = pts[i].x - pts[i-1].x, dy = pts[i].y - pts[i-1].y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const n = Math.max(1, Math.ceil(dist/step));
+    for (let j = 1; j <= n; j++) put(pts[i-1].x + dx*j/n, pts[i-1].y + dy*j/n);
+  }
+}
+
+function redrawPaint(){
+  ctx.clearRect(0, 0, W, H);
+  for (const s of state.strokes) renderStroke(ctx, s);
+  document.getElementById("strokeCount").textContent = state.strokes.length;
+}
+
+/* ---- Surprise Me: a random artful starting point ---- */
+function surpriseMe(){
+  const brushes = ["spray","watercolor","neon","splatter","halftone"];
+  const palette = PALETTES[state.palette];
+  const n = 2 + Math.floor(Math.random()*3);
+  for (let i = 0; i < n; i++){
+    const brush = brushes[Math.floor(Math.random()*brushes.length)];
+    const color = palette[Math.floor(Math.random()*palette.length)];
+    const size = 14 + Math.random()*30;
+    const cx = 140 + Math.random()*440, cy = 160 + Math.random()*580;
+    const pts = [];
+    const kind = Math.random();
+    if (kind < 0.4){ // loose sweep across the canvas
+      const x0 = 80 + Math.random()*180, y0 = 120 + Math.random()*480;
+      const x1 = 420 + Math.random()*180, y1 = 120 + Math.random()*480;
+      const bow = (Math.random()-0.5)*240;
+      for (let t = 0; t <= 1; t += 0.05)
+        pts.push({ x: x0+(x1-x0)*t, y: y0+(y1-y0)*t + Math.sin(t*Math.PI)*bow });
+    } else if (kind < 0.7){ // swirl
+      const a0 = Math.random()*Math.PI*2, r = 60 + Math.random()*140;
+      for (let t = 0; t <= 1; t += 0.04){
+        const a = a0 + t*Math.PI*1.6;
+        pts.push({ x: cx+Math.cos(a)*r*(0.55+0.45*t), y: cy+Math.sin(a)*r*(0.55+0.45*t) });
+      }
+    } else { // burst cluster
+      for (let t = 0; t <= 1; t += 0.06){
+        const a = Math.random()*Math.PI*2, d = Math.random()*90;
+        pts.push({ x: cx+Math.cos(a)*d, y: cy+Math.sin(a)*d });
+      }
+    }
+    state.strokes.push({ brush, color, size, seed: (Math.random()*1e9)|0, points: pts });
+  }
+  redrawPaint();
+}
+
+/* ---- Pop-art poster composite ---- */
+function buildPoster(){
+  const PW = 780, PH = 1080, M = 30; // margin/frame
+  const out = document.createElement("canvas");
+  out.width = PW; out.height = PH;
+  const o = out.getContext("2d");
+  // black frame
+  o.fillStyle = "#000"; o.fillRect(0, 0, PW, PH);
+  // photo + painting
+  o.drawImage(photoCanvas, M, M, W, H);
+  o.drawImage(paintCanvas, M, M, W, H);
+  // hot pink inner frame around the art
+  o.strokeStyle = "#FF0175"; o.lineWidth = 4;
+  o.strokeRect(M+2, M+2, W-4, H-4);
+  // title band
+  const bandY = M + H + 12; // 1002
+  o.fillStyle = "#FF0175";
+  o.font = "40px Anton, 'Arial Black', sans-serif";
+  o.textBaseline = "middle";
+  o.fillText(GUITARS[state.guitar].label.toUpperCase(), M, bandY + 30);
+  o.fillStyle = "#F7F0E4";
+  o.font = "bold 22px Inter, sans-serif";
+  o.textAlign = "right";
+  o.fillText("FRET & INK", PW - M, bandY + 22);
+  o.fillStyle = "#8d857c";
+  o.font = "16px Inter, sans-serif";
+  o.fillText("GUITAR PAINTING STUDIO", PW - M, bandY + 52);
+  o.textAlign = "left";
+  return out;
+}
+async function downloadPoster(){
+  try { await document.fonts.ready; } catch(e){}
+  const poster = buildPoster();
+  poster.toBlob(blob => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fret-and-ink-poster-" + state.guitar + ".png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, "image/png");
+}
+// test hook: returns the poster as a data URL
+window.__posterDataURL = async () => {
+  try { await document.fonts.ready; } catch(e){}
+  return buildPoster().toDataURL("image/png");
+};
+window.__studio = { state, surpriseMe, buildPoster };
+
+/* ---- Pointer painting ---- */
+let drawing = false, cur = null;
+function pos(e){
+  const r = paintCanvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (W / r.width), y: (e.clientY - r.top) * (H / r.height) };
+}
+paintCanvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  paintCanvas.setPointerCapture(e.pointerId);
+  drawing = true;
+  cur = {
+    brush: state.eraser ? "eraser" : state.brush,
+    color: state.color, size: state.size,
+    seed: (Math.random()*1e9)|0, points: [pos(e)]
+  };
+  renderStroke(ctx, cur);
+});
+paintCanvas.addEventListener("pointermove", e => {
+  if (!drawing || !cur) return;
+  e.preventDefault();
+  cur.points.push(pos(e));
+  redrawPaint();
+  renderStroke(ctx, cur);
+});
+function endStroke(){
+  if (!drawing) return;
+  drawing = false;
+  if (cur && cur.points.length > 0){ state.strokes.push(cur); }
+  cur = null;
+  redrawPaint();
+}
+paintCanvas.addEventListener("pointerup", endStroke);
+paintCanvas.addEventListener("pointercancel", endStroke);
+
+/* ---- UI ---- */
+const picker = document.getElementById("picker");
+for (const key in GUITARS){
+  const b = document.createElement("button");
+  b.className = "pick-btn"; b.dataset.g = key;
+  b.innerHTML = '<span class="nm">'+GUITARS[key].label+'</span><span class="ds">'+GUITARS[key].sub+'</span>';
+  b.onclick = () => loadGuitar(key);
+  picker.appendChild(b);
+}
+const brushRow = document.getElementById("brushRow");
+for (const b of BRUSHES){
+  const btn = document.createElement("button");
+  btn.className = "brush-btn" + (b.id === state.brush ? " active" : "");
+  btn.textContent = b.label;
+  btn.onclick = () => {
+    state.brush = b.id; state.eraser = false;
+    document.getElementById("eraserBtn").classList.remove("active");
+    document.querySelectorAll(".brush-btn").forEach(x => x.classList.toggle("active", x === btn));
+    document.getElementById("brushName").textContent = b.label;
+  };
+  brushRow.appendChild(btn);
+}
+const paletteRow = document.getElementById("paletteRow");
+const colorRow = document.getElementById("colorRow");
+function renderColors(){
+  colorRow.innerHTML = "";
+  for (const c of PALETTES[state.palette]){
+    const s = document.createElement("button");
+    s.className = "sw" + (c === state.color ? " active" : "");
+    s.style.background = c;
+    s.onclick = () => {
+      state.color = c;
+      document.querySelectorAll(".sw").forEach(x => x.classList.remove("active"));
+      s.classList.add("active");
+      document.getElementById("customColor").value = c;
+      updatePreview();
+    };
+    colorRow.appendChild(s);
+  }
+  const custom = document.createElement("input");
+  custom.type = "color"; custom.id = "customColor"; custom.value = state.color;
+  custom.oninput = () => {
+    state.color = custom.value;
+    document.querySelectorAll(".sw").forEach(x => x.classList.toggle("active", x.style.background === custom.value));
+    updatePreview();
+  };
+  colorRow.appendChild(custom);
+}
+for (const name in PALETTES){
+  const btn = document.createElement("button");
+  btn.className = "palette-btn" + (name === state.palette ? " active" : "");
+  const dots = PALETTES[name].slice(0, 5).map(c => '<i style="background:'+c+'"></i>').join("");
+  btn.innerHTML = name + '<span class="dots">'+dots+'</span>';
+  btn.onclick = () => {
+    state.palette = name;
+    state.color = PALETTES[name][0];
+    document.querySelectorAll(".palette-btn").forEach(x => x.classList.toggle("active", x === btn));
+    renderColors();
+    updatePreview();
+  };
+  paletteRow.appendChild(btn);
+}
+renderColors();
+
+function updatePreview(){
+  const p = document.getElementById("sizePreview");
+  const d = Math.max(10, Math.min(36, state.size));
+  p.style.width = d + "px"; p.style.height = d + "px";
+  p.style.background = state.color;
+}
+const sizeSlider = document.getElementById("sizeSlider");
+sizeSlider.oninput = () => { state.size = +sizeSlider.value; document.getElementById("sizeLabel").textContent = sizeSlider.value; updatePreview(); };
+updatePreview();
+
+document.getElementById("surpriseBtn").onclick = surpriseMe;
+document.getElementById("eraserBtn").onclick = function(){
+  state.eraser = !state.eraser;
+  this.classList.toggle("active", state.eraser);
+  document.getElementById("brushName").textContent = state.eraser ? "Eraser" : (BRUSHES.find(b => b.id === state.brush) || {}).label;
+};
+document.getElementById("undoBtn").onclick = () => { state.strokes.pop(); redrawPaint(); };
+let clearArmed = false, clearTimer = null;
+document.getElementById("clearBtn").onclick = function(){
+  if (!clearArmed){
+    clearArmed = true; this.classList.add("armed"); this.textContent = "Sure?";
+    clearTimer = setTimeout(() => { clearArmed = false; this.classList.remove("armed"); this.textContent = "Clear All"; }, 3000);
+  } else {
+    clearTimeout(clearTimer); clearArmed = false;
+    this.classList.remove("armed"); this.textContent = "Clear All";
+    state.strokes = []; redrawPaint();
+  }
+};
+document.getElementById("downloadBtn").onclick = downloadPoster;
+
+loadGuitar("electric");
+</script>
+</body>
+</html>
